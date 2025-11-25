@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Gestión de envíos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --muted: #9ca3af;
+      --text: #e5e7eb;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #1f2937;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #0b1220, #0f172a 60%, #0b1220);
+      color: var(--text);
+    }
+    header {
+      display: flex; align-items: center; gap: 16px; padding: 20px; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: rgba(15,23,42,.85); backdrop-filter: blur(8px); z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+    header .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 12px; border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      border-radius: 8px; cursor: pointer; transition: .15s ease; font-weight: 600; font-size: 14px;
+    }
+    .btn:hover { border-color: var(--accent); color: #fff; }
+    .btn-primary { background: linear-gradient(180deg,#1f6feb,#2563eb); border-color: #1f6feb; }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-ghost { background: transparent; }
+    .layout {
+      display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px;
+    }
+    .card {
+      background: rgba(17,24,39,.7); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    }
+    .card h2 { margin-top: 0; font-size: 16px; color: #fff; }
+    .grid {
+      display: grid; gap: 12px;
+    }
+    label { font-size: 13px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0b1220; color: var(--text); outline: none; transition: .15s ease;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,.15); }
+    .inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .table {
+      width: 100%; border-collapse: collapse;
+    }
+    .table th, .table td {
+      padding: 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 14px;
+    }
+    .table th { color: var(--muted); font-weight: 600; }
+    .row-actions { display: flex; gap: 6px; }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px; font-size: 12px;
+      border: 1px solid var(--border); background: #0b1220;
+    }
+    .status.en-transito { color: #93c5fd; border-color: #1e40af; }
+    .status.pendiente { color: var(--warn); border-color: #78350f; }
+    .status.entregado { color: var(--ok); border-color: #14532d; }
+    .status.devuelto { color: var(--danger); border-color: #7f1d1d; }
+    .toolbar { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--border); color: var(--muted); font-size: 12px; }
+    .footer { padding: 12px 16px; color: var(--muted); border-top: 1px solid var(--border); }
+    .danger { color: var(--danger); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal {
+      width: 98%; max-width: 720px; background: #0b1220; border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .modal header { position: static; background: transparent; border-bottom: 1px solid var(--border); }
+    .modal .content { padding: 16px; }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .inline { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gestión de envíos</h1>
+    <div class="actions">
+      <button class="btn btn-primary" id="btnNuevo">Nuevo envío</button>
+      <button class="btn btn-ghost" id="btnExport">Exportar</button>
+      <button class="btn btn-ghost" id="btnImport">Importar</button>
+      <button class="btn" id="btnReset">Reiniciar demo</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="card">
+      <h2>Formulario de envío</h2>
+      <form id="formEnvio" class="grid" autocomplete="off">
+        <input type="hidden" id="envioId" />
+        <div class="inline">
+          <div>
+            <label>Remitente</label>
+            <input id="remitente" placeholder="Nombre del remitente" required />
+          </div>
+          <div>
+            <label>Destinatario</label>
+            <input id="destinatario" placeholder="Nombre del destinatario" required />
+          </div>
+        </div>
+        <div class="inline">
+          <div>
+            <label>Origen</label>
+            <input id="origen" placeholder="Ciudad de origen" required />
+          </div>
+          <div>
+            <label>Destino</label>
+            <input id="destino" placeholder="Ciudad de destino" required />
+          </div>
+        </div>
+        <div class="inline">
+          <div>
+            <label>Fecha</label>
+            <input id="fecha" type="date" required />
+          </div>
+          <div>
+            <label>Estado</label>
+            <select id="estado" required>
+              <option value="pendiente">Pendiente</option>
+              <option value="en-transito">En tránsito</option>
+              <option value="entregado">Entregado</option>
+              <option value="devuelto">Devuelto</option>
+            </select>
+          </div>
+        </div>
+        <div class="inline">
+          <div>
+            <label>Tracking</label>
+            <input id="tracking" placeholder="Código de seguimiento" required />
+          </div>
+          <div>
+            <label>Transportista</label>
+            <input id="transportista" placeholder="Empresa/Conductor" />
+          </div>
+        </div>
+        <div class="inline">
+          <div>
+            <label>Peso (kg)</label>
+            <input id="peso" type="number" min="0" step="0.01" placeholder="0.00" />
+          </div>
+          <div>
+            <label>Costo</label>
+            <input id="costo" type="number" min="0" step="0.01" placeholder="0.00" />
+          </div>
+        </div>
+        <div>
+          <label>Notas</label>
+          <textarea id="notas" rows="3" placeholder="Instrucciones, observaciones, etc."></textarea>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" type="submit">Guardar</button>
+          <button class="btn" type="button" id="btnLimpiar">Limpiar</button>
+        </div>
+      </form>
+      <div class="footer">
+        <span class="tag">LocalStorage activo</span>
+        <span class="tag">Sin dependencias</span>
+        <span class="tag">SPA</span>
+      </div>
+    </aside>
+
+    <main class="card">
+      <h2>Listado de envíos</h2>
+      <div class="toolbar">
+        <input id="q" placeholder="Buscar por remitente, destinatario o tracking..." />
+        <select id="fEstado">
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="en-transito">En tránsito</option>
+          <option value="entregado">Entregado</option>
+          <option value="devuelto">Devuelto</option>
+        </select>
+        <select id="orden">
+          <option value="fecha_desc">Fecha ↓</option>
+          <option value="fecha_asc">Fecha ↑</option>
+          <option value="costo_desc">Costo ↓</option>
+          <option value="costo_asc">Costo ↑</option>
+        </select>
+        <button class="btn" id="btnRefresh">Actualizar</button>
+      </div>
+
+      <table class="table" id="tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tracking</th>
+            <th>Remitente</th>
+            <th>Destinatario</th>
+            <th>Origen → Destino</th>
+            <th>Estado</th>
+            <th>Costo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="footer" id="resumen"></div>
+    </main>
+  </div>
+
+  <!-- Modal detalle -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <header>
+        <h2>Detalle del envío</h2>
+        <div class="actions">
+          <button class="btn" id="btnCerrarModal">Cerrar</button>
+        </div>
+      </header>
+      <div class="content">
+        <div id="detalle"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Utilidades
+    const byId = id => document.getElementById(id);
+    const fmtCurrency = v => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(v||0));
+    const todayStr = () => new Date().toISOString().slice(0,10);
+    const genId = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+    const storeKey = 'envios_app_v1';
+    const getData = () => JSON.parse(localStorage.getItem(storeKey) || '[]');
+    const setData = data => localStorage.setItem(storeKey, JSON.stringify(data));
+
+    // Estado UI
+    let state = {
+      q: '', fEstado: '', orden: 'fecha_desc'
+    };
+
+    // Demo inicial si no hay datos
+    function seedIfEmpty() {
+      const existing = getData();
+      if (existing.length) return;
+      const demo = [
+        { id: genId(), fecha: todayStr(), tracking: 'COL-0001', remitente: 'Café La 14', destinatario: 'Dulces Palmira', origen: 'Cali', destino: 'Palmira', estado: 'en-transito', costo: 18000, peso: 2.5, transportista: 'Rápido SAS', notas: 'Entregar antes de las 5pm' },
+        { id: genId(), fecha: todayStr(), tracking: 'COL-0002', remitente: 'TecnoJam', destinatario: 'Casa del Sonido', origen: 'Cali', destino: 'Bogotá', estado: 'pendiente', costo: 95000, peso: 8.1, transportista: 'Carga Andina', notas: '' },
+        { id: genId(), fecha: todayStr(), tracking: 'COL-0003', remitente: 'Floristería San Antonio', destinatario: 'Eventos del Valle', origen: 'Cali', destino: 'Buga', estado: 'entregado', costo: 22000, peso: 1.2, transportista: 'Mensajeros del Valle', notas: 'Fragil' },
+      ];
+      setData(demo);
+    }
+
+    // Render listado
+    function render() {
+      const tbody = byId('tbody');
+      const resumen = byId('resumen');
+      let data = getData();
+
+      // Filtros
+      const q = state.q.trim().toLowerCase();
+      if (q) {
+        data = data.filter(d =>
+          [d.remitente, d.destinatario, d.tracking, d.origen, d.destino]
+          .some(v => String(v||'').toLowerCase().includes(q))
+        );
+      }
+      if (state.fEstado) data = data.filter(d => d.estado === state.fEstado);
+
+      // Orden
+      const cmp = {
+        'fecha_desc': (a,b)=> (b.fecha||'').localeCompare(a.fecha||''),
+        'fecha_asc': (a,b)=> (a.fecha||'').localeCompare(b.fecha||''),
+        'costo_desc': (a,b)=> Number(b.costo||0) - Number(a.costo||0),
+        'costo_asc': (a,b)=> Number(a.costo||0) - Number(b.costo||0),
+      }[state.orden];
+      data.sort(cmp);
+
+      // Tabla
+      tbody.innerHTML = data.map(d => `
+        <tr>
+          <td>${d.fecha || ''}</td>
+          <td><a href="#" data-id="${d.id}" class="lnk-detalle">${d.tracking || ''}</a></td>
+          <td>${d.remitente || ''}</td>
+          <td>${d.destinatario || ''}</td>
+          <td>${d.origen || ''} → ${d.destino || ''}</td>
+          <td><span class="status ${d.estado}">${labelEstado(d.estado)}</span></td>
+          <td>${fmtCurrency(d.costo)}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn" data-id="${d.id}" data-act="edit">Editar</button>
+              <button class="btn" data-id="${d.id}" data-act="dup">Duplicar</button>
+              <button class="btn" data-id="${d.id}" data-act="del">Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      // Resumen
+      const total = data.length;
+      const sumCosto = data.reduce((acc, d) => acc + Number(d.costo||0), 0);
+      const porEstado = groupBy(getData(), 'estado');
+      resumen.innerHTML = `
+        <span class="tag">Total: ${total}</span>
+        <span class="tag">Valor acumulado: ${fmtCurrency(sumCosto)}</span>
+        <span class="tag">Pendientes: ${porEstado['pendiente']?.length || 0}</span>
+        <span class="tag">En tránsito: ${porEstado['en-transito']?.length || 0}</span>
+        <span class="tag">Entregados: ${porEstado['entregado']?.length || 0}</span>
+        <span class="tag">Devueltos: ${porEstado['devuelto']?.length || 0}</span>
+      `;
+
+      // Enlaces detalle
+      tbody.querySelectorAll('.lnk-detalle').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const id = a.getAttribute('data-id');
+          abrirDetalle(id);
+        });
+      });
+
+      // Acciones fila
+      tbody.querySelectorAll('button[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id');
+          const act = btn.getAttribute('data-act');
+          if (act === 'edit') cargarEnFormulario(id);
+          if (act === 'dup') duplicarEnvio(id);
+          if (act === 'del') eliminarEnvio(id);
+        });
+      });
+    }
+
+    function labelEstado(e) {
+      return ({
+        'pendiente': 'Pendiente',
+        'en-transito': 'En tránsito',
+        'entregado': 'Entregado',
+        'devuelto': 'Devuelto'
+      })[e] || e || '—';
+    }
+
+    function groupBy(arr, key) {
+      return arr.reduce((acc, it) => {
+        const k = it[key]; (acc[k] ||= []).push(it); return acc;
+      }, {});
+    }
+
+    // CRUD
+    function guardarEnvio(evt) {
+      evt.preventDefault();
+      const envio = readForm();
+      const data = getData();
+      if (!envio.id) envio.id = genId();
+
+      const idx = data.findIndex(d => d.id === envio.id);
+      if (idx >= 0) data[idx] = envio;
+      else data.push(envio);
+
+      setData(data);
+      byId('formEnvio').reset();
+      byId('envioId').value = '';
+      render();
+    }
+
+    function readForm() {
+      return {
+        id: byId('envioId').value || '',
+        remitente: byId('remitente').value.trim(),
+        destinatario: byId('destinatario').value.trim(),
+        origen: byId('origen').value.trim(),
+        destino: byId('destino').value.trim(),
+        fecha: byId('fecha').value || todayStr(),
+        estado: byId('estado').value,
+        tracking: byId('tracking').value.trim(),
+        transportista: byId('transportista').value.trim(),
+        peso: parseFloat(byId('peso').value || '0'),
+        costo: parseFloat(byId('costo').value || '0'),
+        notas: byId('notas').value.trim(),
+      };
+    }
+
+    function cargarEnFormulario(id) {
+      const d = getData().find(x => x.id === id);
+      if (!d) return;
+      byId('envioId').value = d.id;
+      byId('remitente').value = d.remitente || '';
+      byId('destinatario').value = d.destinatario || '';
+      byId('origen').value = d.origen || '';
+      byId('destino').value = d.destino || '';
+      byId('fecha').value = d.fecha || todayStr();
+      byId('estado').value = d.estado || 'pendiente';
+      byId('tracking').value = d.tracking || '';
+      byId('transportista').value = d.transportista || '';
+      byId('peso').value = d.peso || '';
+      byId('costo').value = d.costo || '';
+      byId('notas').value = d.notas || '';
+      // Scroll al formulario en móviles
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function duplicarEnvio(id) {
+      const d = getData().find(x => x.id === id);
+      if (!d) return;
+      const copy = { ...d, id: genId(), tracking: d.tracking + '-COPY' };
+      const data = getData(); data.push(copy); setData(data);
+      render();
+    }
+
+    function eliminarEnvio(id) {
+      if (!confirm('¿Eliminar este envío?')) return;
+      const data = getData().filter(x => x.id !== id);
+      setData(data); render();
+    }
+
+    // Detalle
+    function abrirDetalle(id) {
+      const d = getData().find(x => x.id === id);
+      if (!d) return;
+      const el = byId('detalle');
+      el.innerHTML = `
+        <div class="grid">
+          <div><label>Tracking</label><div><strong>${d.tracking}</strong></div></div>
+          <div><label>Estado</label><div><span class="status ${d.estado}">${labelEstado(d.estado)}</span></div></div>
+          <div><label>Fecha</label><div>${d.fecha}</div></div>
+          <div><label>Remitente</label><div>${d.remitente}</div></div>
+          <div><label>Destinatario</label><div>${d.destinatario}</div></div>
+          <div><label>Ruta</label><div>${d.origen} → ${d.destino}</div></div>
+          <div><label>Transportista</label><div>${d.transportista || '—'}</div></div>
+          <div><label>Peso</label><div>${(d.peso ?? 0).toFixed(2)} kg</div></div>
+          <div><label>Costo</label><div>${fmtCurrency(d.costo)}</div></div>
+          <div style="grid-column: 1 / -1;">
+            <label>Notas</label>
+            <div>${d.notas || '—'}</div>
+          </div>
+        </div>
+      `;
+      byId('modalBackdrop').style.display = 'flex';
+    }
+    function cerrarDetalle() {
+      byId('modalBackdrop').style.display = 'none';
+      byId('detalle').innerHTML = '';
+    }
+
+    // Exportar/Importar
+    function exportar() {
+      const blob = new Blob([JSON.stringify(getData(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'envios.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function importar() {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = 'application/json';
+      input.onchange = async () => {
+        const file = input.files?.[0]; if (!file) return;
+        const text = await file.text();
+        try {
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+          // Validación mínima
+          const valid = parsed.map(x => ({
+            id: x.id || genId(),
+            remitente: x.remitente || '',
+            destinatario: x.destinatario || '',
+            origen: x.origen || '',
+            destino: x.destino || '',
+            fecha: x.fecha || todayStr(),
+            estado: x.estado || 'pendiente',
+            tracking: x.tracking || '',
+            transportista: x.transportista || '',
+            peso: Number(x.peso || 0),
+            costo: Number(x.costo || 0),
+            notas: x.notas || '',
+          }));
+          setData(valid); render();
+          alert('Importación exitosa');
+        } catch (e) {
+          alert('No se pudo importar: ' + e.message);
+        }
+      };
+      input.click();
+    }
+
+    function resetDemo() {
+      if (!confirm('¿Reiniciar datos de demostración?')) return;
+      localStorage.removeItem(storeKey);
+      seedIfEmpty();
+      render();
+    }
+
+    // Eventos
+    document.addEventListener('DOMContentLoaded', () => {
+      seedIfEmpty();
+      // Valores por defecto
+      byId('fecha').value = todayStr();
+      // Listeners
+      byId('formEnvio').addEventListener('submit', guardarEnvio);
+      byId('btnLimpiar').addEventListener('click', () => { byId('formEnvio').reset(); byId('envioId').value=''; });
+      byId('btnNuevo').addEventListener('click', () => { byId('formEnvio').reset(); byId('envioId').value=''; byId('fecha').value = todayStr(); byId('estado').value='pendiente'; });
+      byId('btnRefresh').addEventListener('click', render);
+      byId('q').addEventListener('input', e => { state.q = e.target.value; render(); });
+      byId('fEstado').addEventListener('change', e => { state.fEstado = e.target.value; render(); });
+      byId('orden').addEventListener('change', e => { state.orden = e.target.value; render(); });
+      byId('btnExport').addEventListener('click', exportar);
+      byId('btnImport').addEventListener('click', importar);
+      byId('btnReset').addEventListener('click', resetDemo);
+      byId('btnCerrarModal').addEventListener('click', cerrarDetalle);
+      byId('modalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'modalBackdrop') cerrarDetalle(); });
+
+      // Primer render
+      render();
+    });
+  </script>
+</body>
+</html>
